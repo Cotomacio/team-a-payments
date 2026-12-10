@@ -27,8 +27,8 @@ jobs:
   pr-security-gate:
     if: ${{ !github.event.pull_request.draft }}
     permissions:
-      contents: read           # Read-only checkout for PR delta scan (no branch write access)
-      pull-requests: read      # Read-only PR metadata
+      contents: write          # Push stacked fix branch (`codemender/fix-pr-<N>`) on same-repo CRITICAL findings
+      pull-requests: write     # Open stacked fix PR & post pinned link comment
       id-token: write          # Mint GCP Workload Identity Federation OIDC token
       security-events: write   # Upload SARIF v2.1.0 annotations & query dismissed alerts
       actions: read            # Required by github/codeql-action/upload-sarif in private repos
@@ -40,8 +40,12 @@ jobs:
       gcp_telemetry_bucket: ${{ vars.GCP_TELEMETRY_BUCKET }}
       scan_mode: 'diff'
       enable_autofix: false
+      pr_autofix_stacked_pr: true
+      pr_autofix_severities: 'CRITICAL'
+      pr_autofix_limit: '3'
       fix_severities: 'CRITICAL,HIGH'
       cm_duration: '20m'
+      fix_duration: '15m'
       diff_workers: '8'
       diff_max_neighbors: 'auto'
       fail_on_truncation: true
