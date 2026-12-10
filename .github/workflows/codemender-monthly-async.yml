@@ -50,16 +50,6 @@ on:
         required: false
         default: 'gemini-4-hydrogen'
         type: string
-      verify_findings:
-        description: 'Run cm verify (--skip-toolchain-check) on target findings'
-        required: false
-        default: false
-        type: boolean
-      skip_exploit_verification:
-        description: 'When verify_findings is true, pass --skip-exploit-verification'
-        required: false
-        default: true
-        type: boolean
       trust_repo_instructions:
         description: 'Pass --trust-repo-instructions (AGENTS.md) to cm fix'
         required: false
@@ -86,8 +76,6 @@ jobs:
       cm_sandbox: ${{ inputs.cm_sandbox != false }}
       enable_bash: ${{ inputs.enable_bash == true }}
       cm_model: ${{ inputs.cm_model || 'gemini-4-hydrogen' }}
-      verify_findings: ${{ inputs.verify_findings == true }}
-      skip_exploit_verification: ${{ inputs.skip_exploit_verification != false }}
       trust_repo_instructions: ${{ inputs.trust_repo_instructions == true }}
       fix_severities: 'CRITICAL,HIGH'
       fix_limit: '5'
