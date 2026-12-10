@@ -3,7 +3,7 @@ name: CodeMender — Monthly Deep Audit & Autonomous Remediation
 # =============================================================================
 # Caller Workflow Template (Copy into application repositories)
 # =============================================================================
-# Runs an asynchronous `--deep` CodeMender audit on the 1st Monday of each month
+# Runs an asynchronous `--deep` CodeMender audit on the 1st of each month
 # (or on-demand), uploads SARIF v2.1.0 to GitHub Code Scanning, and opens an
 # automated Pull Request (`cm fix`) for up to 5 CRITICAL/HIGH findings.
 #
@@ -14,7 +14,7 @@ name: CodeMender — Monthly Deep Audit & Autonomous Remediation
 
 on:
   schedule:
-    - cron: '0 6 1-7 * 1'   # 06:00 UTC on the first Monday of every month (deterministic jitter applied automatically)
+    - cron: '0 6 1 * *'     # 06:00 UTC on the 1st of every month (deterministic jitter applied automatically)
   workflow_dispatch:
     inputs:
       scan_mode:
@@ -29,6 +29,36 @@ on:
         description: 'Generate automated remediation PR (cm fix)'
         required: false
         default: true
+        type: boolean
+      dry_run:
+        description: 'Preview scan scope & .cmignore without consuming tokens (0 tokens)'
+        required: false
+        default: false
+        type: boolean
+      cm_sandbox:
+        description: 'Enable CodeMender v0.27.0 OS sandbox (exebox)'
+        required: false
+        default: false
+        type: boolean
+      enable_bash:
+        description: 'Enable --enable-bash inside deep scan workers'
+        required: false
+        default: false
+        type: boolean
+      cm_model:
+        description: 'Optional Gemini model override (e.g., gemini-4-hydrogen, gemini-4-neon)'
+        required: false
+        default: ''
+        type: string
+      verify_findings:
+        description: 'Run cm verify (--skip-toolchain-check) on target findings'
+        required: false
+        default: false
+        type: boolean
+      trust_repo_instructions:
+        description: 'Pass --trust-repo-instructions (AGENTS.md) to cm fix'
+        required: false
+        default: false
         type: boolean
 
 jobs:
@@ -47,8 +77,16 @@ jobs:
       gcp_telemetry_bucket: ${{ vars.GCP_TELEMETRY_BUCKET }}
       scan_mode: ${{ inputs.scan_mode || 'deep' }}
       enable_autofix: ${{ inputs.enable_autofix != false }}
+      dry_run: ${{ inputs.dry_run == true }}
+      cm_sandbox: ${{ inputs.cm_sandbox == true }}
+      enable_bash: ${{ inputs.enable_bash == true }}
+      cm_model: ${{ inputs.cm_model || '' }}
+      verify_findings: ${{ inputs.verify_findings == true }}
+      trust_repo_instructions: ${{ inputs.trust_repo_instructions == true }}
       fix_severities: 'CRITICAL,HIGH'
       fix_limit: '5'
+      cm_duration: '40m'
+      fix_duration: '15m'
       schedule_jitter_max_seconds: '300'
       enforce_gate: false
       upload_sarif: true
