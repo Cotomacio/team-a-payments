@@ -38,7 +38,7 @@ on:
       cm_sandbox:
         description: 'Enable CodeMender v0.27.0 OS sandbox (exebox)'
         required: false
-        default: false
+        default: true
         type: boolean
       enable_bash:
         description: 'Enable --enable-bash inside deep scan workers'
@@ -46,14 +46,19 @@ on:
         default: false
         type: boolean
       cm_model:
-        description: 'Optional Gemini model override (e.g., gemini-4-hydrogen, gemini-4-neon)'
+        description: 'Gemini model override (default: gemini-4-hydrogen; e.g., gemini-4-neon)'
         required: false
-        default: ''
+        default: 'gemini-4-hydrogen'
         type: string
       verify_findings:
         description: 'Run cm verify (--skip-toolchain-check) on target findings'
         required: false
         default: false
+        type: boolean
+      skip_exploit_verification:
+        description: 'When verify_findings is true, pass --skip-exploit-verification'
+        required: false
+        default: true
         type: boolean
       trust_repo_instructions:
         description: 'Pass --trust-repo-instructions (AGENTS.md) to cm fix'
@@ -69,7 +74,7 @@ jobs:
       id-token: write          # Mint GCP Workload Identity Federation OIDC token
       security-events: write   # Upload SARIF v2.1.0 to GitHub Code Scanning
       actions: read            # Required by github/codeql-action/upload-sarif in private repos
-    uses: Cotomacio/codemender-enterprise-workflows/.github/workflows/codemender-reusable.yml@main
+    uses: Cotomacio/codemender-enterprise-workflows/.github/workflows/codemender-reusable.yml@v1.0.0
     with:
       gcp_project_id: ${{ vars.GCP_QUOTA_PROJECT }}
       gcp_wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -78,10 +83,11 @@ jobs:
       scan_mode: ${{ inputs.scan_mode || 'deep' }}
       enable_autofix: ${{ inputs.enable_autofix != false }}
       dry_run: ${{ inputs.dry_run == true }}
-      cm_sandbox: ${{ inputs.cm_sandbox == true }}
+      cm_sandbox: ${{ inputs.cm_sandbox != false }}
       enable_bash: ${{ inputs.enable_bash == true }}
-      cm_model: ${{ inputs.cm_model || '' }}
+      cm_model: ${{ inputs.cm_model || 'gemini-4-hydrogen' }}
       verify_findings: ${{ inputs.verify_findings == true }}
+      skip_exploit_verification: ${{ inputs.skip_exploit_verification != false }}
       trust_repo_instructions: ${{ inputs.trust_repo_instructions == true }}
       fix_severities: 'CRITICAL,HIGH'
       fix_limit: '5'

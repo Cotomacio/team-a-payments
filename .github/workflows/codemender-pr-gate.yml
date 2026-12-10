@@ -17,16 +17,22 @@ on:
     branches:
       - main
       - master
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.gitignore'
 
 jobs:
   pr-security-gate:
+    if: ${{ !github.event.pull_request.draft }}
     permissions:
       contents: read           # Read-only checkout for PR delta scan (no branch write access)
       pull-requests: read      # Read-only PR metadata
       id-token: write          # Mint GCP Workload Identity Federation OIDC token
-      security-events: write   # Upload SARIF v2.1.0 annotations to the Pull Request
+      security-events: write   # Upload SARIF v2.1.0 annotations & query dismissed alerts
       actions: read            # Required by github/codeql-action/upload-sarif in private repos
-    uses: Cotomacio/codemender-enterprise-workflows/.github/workflows/codemender-reusable.yml@main
+    uses: Cotomacio/codemender-enterprise-workflows/.github/workflows/codemender-reusable.yml@v1.0.0
     with:
       gcp_project_id: ${{ vars.GCP_QUOTA_PROJECT }}
       gcp_wif_provider: ${{ vars.GCP_WIF_PROVIDER }}
@@ -35,5 +41,9 @@ jobs:
       scan_mode: 'diff'
       enable_autofix: false
       fix_severities: 'CRITICAL,HIGH'
+      cm_duration: '20m'
+      diff_workers: '8'
+      diff_max_neighbors: 'auto'
+      fail_on_truncation: true
       enforce_gate: true
       upload_sarif: true
