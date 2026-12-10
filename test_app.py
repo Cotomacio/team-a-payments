@@ -1,4 +1,7 @@
+import os
+import sqlite3
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import MagicMock, patch
@@ -93,6 +96,77 @@ class ExportReceiptTests(unittest.TestCase):
             ],
             text=True,
         )
+
+
+class LookupPaymentTests(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self._tmpdir.name, "payments.db")
+        conn = sqlite3.connect(self.db_path)
+        conn.execute(
+            "CREATE TABLE payments ("
+            "id INTEGER PRIMARY KEY, "
+            "merchant_ref TEXT, "
+            "amount_cents INTEGER, "
+            "status TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO payments (id, merchant_ref, amount_cents, status) "
+            "VALUES (1, 'MREF-001', 2500, 'paid')"
+        )
+        conn.commit()
+        conn.close()
+
+    def tearDown(self):
+        self._tmpdir.cleanup()
+
+    def _call_lookup_payment(self, merchant_ref):
+        with patch.object(payments_app, "DB_PATH", self.db_path):
+            if _FLASK_STUB is None:
+                client = payments_app.app.test_client()
+                resp = client.get(
+                    "/api/v1/payments/lookup",
+                    query_string={"merchant_ref": merchant_ref},
+                )
+                return resp.status_code, resp.get_json()
+            with patch.object(
+                payments_app.request, "args", {"merchant_ref": merchant_ref}
+            ):
+                result = payments_app.lookup_payment()
+                if isinstance(result, tuple):
+                    return result[1], result[0]
+                return 200, result
+
+    def test_returns_payment_for_exact_merchant_ref(self):
+        status, body = self._call_lookup_payment("MREF-001")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            body,
+            {
+                "id": 1,
+                "merchant_ref": "MREF-001",
+                "amount_cents": 2500,
+                "status": "paid",
+            },
+        )
+
+    def test_rejects_sql_injection_payloads(self):
+        payloads = [
+            "' OR '1'='1",
+            "' UNION SELECT 1, 'hacked', 999999, 'paid' --",
+            "MREF-001' OR '1'='1",
+            "'; DROP TABLE payments; --",
+        ]
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                status, body = self._call_lookup_payment(payload)
+                self.assertEqual(status, 404)
+                self.assertEqual(body, {"error": "Payment not found"})
+
+        # Verify table and existing record remain intact
+        status, body = self._call_lookup_payment("MREF-001")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["merchant_ref"], "MREF-001")
 
 
 if __name__ == "__main__":
