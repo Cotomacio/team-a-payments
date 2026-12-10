@@ -1,6 +1,7 @@
 """Team A — Payment Processing Microservice."""
 
 import os
+import re
 import sqlite3
 import subprocess
 from flask import Flask, jsonify, request
@@ -31,14 +32,28 @@ def lookup_payment():
     return jsonify(dict(row))
 
 
+INVOICE_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
 @app.route("/api/v1/payments/receipt", methods=["POST"])
 def export_receipt():
     """Generate a receipt archive for the requested invoice ID."""
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid request body"}), 400
     invoice_id = data.get("invoice_id", "default")
-    # Vulnerable to OS Command Injection (CWE-78): shell=True with unsanitized user input
-    cmd = f"tar -czf /tmp/receipt-{invoice_id}.tar.gz /var/ receipts/{invoice_id}.txt"
-    output = subprocess.check_output(cmd, shell=True, text=True)
+    if not isinstance(invoice_id, str) or not INVOICE_ID_PATTERN.fullmatch(invoice_id):
+        return jsonify({"error": "Invalid invoice_id"}), 400
+    cmd = [
+        "tar",
+        "-czf",
+        f"/tmp/receipt-{invoice_id}.tar.gz",
+        "/var/",
+        f"receipts/{invoice_id}.txt",
+    ]
+    output = subprocess.check_output(cmd, text=True)
     return jsonify({"status": "exported", "details": output})
 
 
